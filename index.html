@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#0f172a">
+<link rel="manifest" href="manifest.json">
+<title>Pro Study Clock</title>
+<style>
+body { font-family: Arial; text-align:center; background:#0f172a; color:white; }
+.light { background:#f1f5f9; color:black; }
+.page { display:none; margin:30px; padding:20px; border:1px solid #ccc; border-radius:12px; }
+.active { display:block; }
+button { padding:10px; margin:5px; border-radius:8px; border:none; cursor:pointer; }
+.clock { font-size:40px; }
+.fullscreen { position:fixed; top:0; left:0; width:100%; height:100%; display:flex; align-items:center; justify-content:center; font-size:80px; background:black; color:white; z-index:1000; }
+select { padding:10px; border-radius:8px; }
+</style>
+</head>
+<body>
+
+<h1>📚 Pro Study Clock</h1>
+
+<select onchange="navigate(this.value)">
+  <option value="clock">🕒 Clock</option>
+  <option value="pomodoro">🎯 Pomodoro</option>
+  <option value="stopwatch">⏱ Stopwatch</option>
+  <option value="timer">⏳ Timer</option>
+  <option value="sessions">📊 Sessions</option>
+</select>
+
+<br><br>
+<button onclick="toggleTheme()">🌙 Theme</button>
+<button onclick="openFullscreen()">🖥 Fullscreen</button>
+
+<div id="fullscreenClock" class="fullscreen" style="display:none" onclick="closeFullscreen()"></div>
+
+<div id="clockPage" class="page active">
+<h2>🕒 Current Time</h2>
+<div class="clock" id="clock"></div>
+</div>
+
+<div id="pomodoroPage" class="page">
+<h2>🎯 Pomodoro</h2>
+<div id="pomodoro">25:00</div>
+<button onclick="startPomodoro()">Start</button>
+<button onclick="resetPomodoro()">Reset</button>
+<button onclick="addSession()">➕ Add Session</button>
+</div>
+
+<div id="stopwatchPage" class="page">
+<h2>⏱ Stopwatch</h2>
+<div id="stopwatch">00:00:00</div>
+<button onclick="startSW()">Start</button>
+<button onclick="pauseSW()">Pause</button>
+<button onclick="resetSW()">Reset</button>
+</div>
+
+<div id="timerPage" class="page">
+<h2>⏳ Timer</h2>
+<input type="number" id="minutes" placeholder="Minutes">
+<div id="timer">00:00</div>
+<button onclick="startTimer()">Start</button>
+<button onclick="resetTimer()">Reset</button>
+</div>
+
+<div id="sessionsPage" class="page">
+<h2>📊 Study Sessions</h2>
+<div id="sessions">0 sessions</div>
+<button onclick="resetSessions()">Reset Count</button>
+</div>
+
+<audio id="alarm" src="https://www.soundjay.com/misc/sounds/bell-ringing-05.mp3"></audio>
+
+<script>
+// REGISTER SERVICE WORKER
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('sw.js');
+}
+
+// NAVIGATION
+function navigate(page){
+ document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+ document.getElementById(page+'Page').classList.add('active');
+}
+
+// CLOCK
+setInterval(()=>{
+ let t=new Date().toLocaleTimeString();
+ document.getElementById("clock").innerText=t;
+ document.getElementById("fullscreenClock").innerText=t;
+},1000);
+
+// FULLSCREEN
+function openFullscreen(){ document.getElementById("fullscreenClock").style.display="flex"; }
+function closeFullscreen(){ document.getElementById("fullscreenClock").style.display="none"; }
+
+// THEME
+function toggleTheme(){ document.body.classList.toggle("light"); }
+
+// STOPWATCH
+let sw=0, swi;
+function fmt(ms){ let s=Math.floor(ms/1000),m=Math.floor(s/60),h=Math.floor(m/60); s%=60;m%=60; return `${h.toString().padStart(2,'0')}:${m.toString().padStart(2,'0')}:${s.toString().padStart(2,'0')}`; }
+function startSW(){ if(!swi){ swi=setInterval(()=>{ sw+=1000; document.getElementById("stopwatch").innerText=fmt(sw); },1000);} }
+function pauseSW(){ clearInterval(swi); swi=null; }
+function resetSW(){ pauseSW(); sw=0; document.getElementById("stopwatch").innerText="00:00:00"; }
+
+// TIMER
+let ti;
+function startTimer(){ let t=document.getElementById("minutes").value*60; clearInterval(ti);
+ ti=setInterval(()=>{ if(t<=0){ clearInterval(ti); play(); } else{ t--; let m=Math.floor(t/60),s=t%60; document.getElementById("timer").innerText=`${m.toString().padStart(2,'0')}:${s.toString().padStart(2,'0')}`;} },1000);
+}
+function resetTimer(){ clearInterval(ti); document.getElementById("timer").innerText="00:00"; }
+
+// POMODORO
+let pt=25*60, pi, br=false, sessions=0;
+function startPomodoro(){ clearInterval(pi);
+ pi=setInterval(()=>{
+  if(pt<=0){ play();
+    if(!br){ sessions++; updateSessions(); pt=5*60; br=true; }
+    else{ pt=25*60; br=false; }
+  }
+  pt--;
+  let m=Math.floor(pt/60),s=pt%60;
+  document.getElementById("pomodoro").innerText=`${m.toString().padStart(2,'0')}:${s.toString().padStart(2,'0')}`;
+ },1000);
+}
+function resetPomodoro(){ clearInterval(pi); pt=25*60; br=false; document.getElementById("pomodoro").innerText="25:00"; }
+
+// SESSION CONTROL
+function addSession(){ sessions++; updateSessions(); }
+function resetSessions(){ sessions=0; updateSessions(); }
+function updateSessions(){ document.getElementById("sessions").innerText=sessions+" sessions"; }
+
+// SOUND
+function play(){ document.getElementById("alarm").play(); }
+</script>
+
+</body>
+</html>
+
+
+
